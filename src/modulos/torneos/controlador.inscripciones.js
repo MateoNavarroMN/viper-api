@@ -3,6 +3,7 @@ import { inscribirEnTorneo } from './modelo.inscribir.torneos.js'
 import { anularInscripcionesVencidas, listarInscripcionesParaGestion } from './modelo.inscripciones.js'
 import { buscarTorneoPorId } from './modelo.torneos.js'
 import { listarInscripcionesDeJugador } from '../perfil/modelo.actividad.js'
+import { anularPropia } from './modelo.detalle.inscripciones.js'
 
 const REGEX_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const MEDIOS_DE_PAGO = ['EN_LINEA', 'RECEPCION']
@@ -144,5 +145,21 @@ export const listarMias = async (req, res) => {
   } catch (error) {
     console.error(error)
     return res.status(500).json({ mensaje: 'No se pudieron obtener tus inscripciones' })
+  }
+}
+
+// POST /api/mis-inscripciones/:id/cancelar  (solo JUGADOR)
+// El Jugador que se inscribió cancela su inscripción mientras todavía no pagó y el torneo no tiene el cuadro armado: se libera el cupo.
+// Con el pago confirmado no se puede (el reembolso se gestiona con el club). La de otra persona, o la de un compañero, responde 404.
+export const cancelarMia = async (req, res) => {
+  if (!REGEX_UUID.test(req.params.id)) return res.status(404).json({ mensaje: 'Inscripción no encontrada' })
+  try {
+    const { resultado, ...datos } = await anularPropia(req.params.id, req.usuario.id)
+    if (resultado === 'NO_ENCONTRADA') return res.status(404).json({ mensaje: 'Inscripción no encontrada' })
+    if (resultado === 'NO_SE_PUEDE') return res.status(409).json({ mensaje: datos.motivo })
+    return res.status(200).json({ mensaje: 'Inscripción cancelada. El cupo quedó libre.', inscripcion: datos.inscripcion })
+  } catch (error) {
+    console.error(error)
+    return res.status(500).json({ mensaje: 'No se pudo cancelar la inscripción' })
   }
 }

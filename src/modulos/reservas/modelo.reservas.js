@@ -190,6 +190,14 @@ export const cancelarReserva = async (reservaId, db = pool) => {
       where reserva_id = $1`,
     [reservaId],
   )
+  // Si había un pago en línea empezado, ya no corresponde: se anula para que no quede colgado (un pago tardío queda marcado para devolver)
+  if (rowCount > 0) {
+    await db.query(
+      `update transaccion_caja set estado = 'ANULADO', motivo_anulacion = 'La reserva se canceló', fecha_anulacion = now()
+        where reserva_id = $1 and metodo_pago = 'MERCADO_PAGO' and estado = 'PENDIENTE'`,
+      [reservaId],
+    )
+  }
   return rowCount > 0
 }
 

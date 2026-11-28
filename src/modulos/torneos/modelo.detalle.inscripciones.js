@@ -71,10 +71,11 @@ export const obtenerDetalle = async (id) => {
   }
 }
 
-// POST anular: solo una inscripción ACTIVA con el pago PENDIENTE y con el torneo sin cuadro. Libera el cupo.
+// Anular una inscripción: solo una ACTIVA con el pago PENDIENTE y con el torneo sin cuadro. Libera el cupo.
 // Corre en una transacción con el torneo bloqueado, así no se pisa con un pago, un cierre o la generación del cuadro.
+// La usan Recepción (`anularEnRecepcion`) y el Jugador que se inscribió (`anularPropia`).
 // Devuelve { resultado: 'NO_ENCONTRADA' | 'NO_SE_PUEDE' (motivo) | 'OK', inscripcion? }.
-export const anularEnRecepcion = async (id) => {
+const anular = async (id, { titularUsuarioId = null } = {}) => {
   const previa = await buscarInscripcionPorId(id)
   if (!previa) return { resultado: 'NO_ENCONTRADA' }
 
@@ -83,10 +84,29 @@ export const anularEnRecepcion = async (id) => {
     await cliente.query('begin')
     await bloquearTorneo(previa.torneoId, cliente)
     await anularInscripcionesVencidas(previa.torneoId, cliente)
+    // Un Jugador solo anula la que hizo él (la persona que se inscribió, no su compañero): lo ajeno responde como si no existiera
+    if (titularUsuarioId) {
+      const { rows } = await cliente.query(
+        'select 1 from inscripcion i join jugador j on j.id = i.titular_jugador_id where i.id = $1 and j.usuario_id = $2',
+        [id, titularUsuarioId]
+      )
+      if (!rows[0]) {
+        await cliente.query('rollback')
+        return { resultado: 'NO_ENCONTRADA' }
+      }
+    }
     const actual = await buscarInscripcionPorId(id, cliente)
     const torneo = await buscarTorneoPorId(previa.torneoId, cliente)
     const motivo = motivoSinAnular(actual, torneo)
-    if (!motivo) await cliente.query("update inscripcion set estado = 'ANULADA' where id = $1", [id])
+    if (!motivo) {
+      await cliente.query("update inscripcion set estado = 'ANULADA' where id = $1", [id])
+      // Si había un pago en línea empezado, ya no corresponde: se anula (un pago tardío queda marcado para devolver)
+      await cliente.query(
+        `update transaccion_caja set estado = 'ANULADO', motivo_anulacion = 'La inscripción se anuló', fecha_anulacion = now()
+          where inscripcion_id = $1 and metodo_pago = 'MERCADO_PAGO' and estado = 'PENDIENTE'`,
+        [id]
+      )
+    }
     // Se confirma siempre: si se anuló una vencida, esa anulación tiene que quedar guardada
     await cliente.query('commit')
     return motivo ? { resultado: 'NO_SE_PUEDE', motivo } : { resultado: 'OK', inscripcion: await buscarInscripcionPorId(id) }
@@ -97,3 +117,6 @@ export const anularEnRecepcion = async (id) => {
     cliente.release()
   }
 }
+
+export const anularEnRecepcion = (id) => anular(id)
+export const anularPropia = (id, usuarioId) => anular(id, { titularUsuarioId: usuarioId })
