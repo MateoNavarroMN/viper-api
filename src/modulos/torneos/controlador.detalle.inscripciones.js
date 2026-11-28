@@ -1,3 +1,4 @@
+import { avisarInscripcionAnulada } from '../notificaciones/eventos.notificaciones.js'
 import { anularEnRecepcion, obtenerDetalle } from './modelo.detalle.inscripciones.js'
 
 const REGEX_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -26,6 +27,7 @@ export const anular = async (req, res) => {
     const { resultado, ...datos } = await anularEnRecepcion(req.params.id)
     if (resultado === 'NO_ENCONTRADA') return noEncontrada(res)
     if (resultado === 'NO_SE_PUEDE') return res.status(409).json({ mensaje: datos.motivo })
+    await avisarInscripcionAnulada(req.params.id)
     return res.status(200).json({ mensaje: 'Inscripción anulada correctamente', inscripcion: datos.inscripcion })
   } catch (error) {
     console.error(error)

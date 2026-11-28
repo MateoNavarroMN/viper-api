@@ -1,4 +1,5 @@
 import { validarComunicado } from './validaciones.comunicados.js'
+import { avisarComunicadoPublicado } from '../notificaciones/eventos.notificaciones.js'
 import { buscarComunicado, crearComunicado, editarBorrador, listarComunicados, publicarBorrador, retirarComunicado } from './modelo.comunicados.js'
 
 const ESTADOS = ['BORRADOR', 'PUBLICADO', 'RETIRADO']
@@ -59,6 +60,7 @@ export const crear = async (req, res) => {
   if (error) return res.status(400).json(error)
   try {
     const comunicado = await crearComunicado(datos, req.usuario.id)
+    if (datos.accion === 'PUBLICAR') await avisarComunicadoPublicado(comunicado)
     return res.status(201).json({
       mensaje: datos.accion === 'PUBLICAR' ? 'Comunicado publicado' : 'Borrador guardado',
       comunicado,
@@ -79,6 +81,7 @@ export const editar = async (req, res) => {
     const r = await editarBorrador(id, datos)
     if (r.resultado === 'NO_ENCONTRADO') return res.status(404).json(NO_ENCONTRADO)
     if (r.resultado === 'NO_ES_BORRADOR') return res.status(409).json(SOLO_BORRADOR)
+    if (datos.accion === 'PUBLICAR') await avisarComunicadoPublicado(r.comunicado)
     return res.status(200).json({
       mensaje: datos.accion === 'PUBLICAR' ? 'Comunicado publicado' : 'Borrador guardado',
       comunicado: r.comunicado,
@@ -100,6 +103,7 @@ export const publicar = async (req, res) => {
     if (r.resultado === 'SIN_MENSAJE') {
       return res.status(400).json({ mensaje: 'Datos inválidos: el mensaje es obligatorio para publicar', campo: 'mensaje' })
     }
+    await avisarComunicadoPublicado(r.comunicado)
     return res.status(200).json({ mensaje: 'Comunicado publicado', comunicado: r.comunicado })
   } catch (e) {
     console.error(e)

@@ -1,6 +1,7 @@
 import { pool } from '../../config/conexion.bd.js'
 import { cobrarOrigen } from '../caja/cobros.caja.js'
 import { asegurarCajaAbierta, esCajaCerrada } from '../caja/modelo.caja.js'
+import { avisarPagoAcreditado } from '../notificaciones/eventos.notificaciones.js'
 import { actualizarStock } from '../productos/modelo.productos.js'
 
 // Qué hacer con un aviso de Mercado Pago (CU 5.4). El aviso solo trae el id de la orden: el estado, el monto y la referencia salen de
@@ -138,6 +139,7 @@ export const aplicarOrden = async (orden) => {
       )
     }
     await cliente.query('commit')
+    if (confirmado) await avisarPagoAcreditado({ concepto: t.concepto, origenId, monto: t.monto })
     return confirmado ? 'PROCESADA' : 'DEVOLUCION_PENDIENTE'
   } catch (error) {
     await cliente.query('rollback').catch(() => {})

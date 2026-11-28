@@ -38,6 +38,7 @@ import rutasComunicados from './modulos/comunicados/rutas.comunicados.js'
 import rutasPortal from './modulos/portal/rutas.portal.js'
 import rutasDashboard from './modulos/dashboard/rutas.dashboard.js'
 import rutasReportes from './modulos/reportes/rutas.reportes.js'
+import rutasNotificaciones from './modulos/notificaciones/rutas.notificaciones.js'
 
 const app = express()
 
@@ -98,6 +99,7 @@ app.use('/api/pagos', rutasPagos)
 app.use('/api/comunicados', rutasComunicados)
 app.use('/api/portal', rutasPortal)
 app.use('/api/dashboard', rutasDashboard)
+app.use('/api/notificaciones', rutasNotificaciones)
 app.use('/api/reportes', rutasReportes)
 
 // Ruta no encontrada
